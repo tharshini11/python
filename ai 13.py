@@ -1,0 +1,85 @@
+# Experiment 13: Personalized Study Assistant
+
+import pandas as pd
+import re
+from pathlib import Path
+
+# Read CSV file
+df = pd.read_csv(
+    Path(__file__).parent / "experiment_13_study_materials.csv"
+)
+
+# Tokenization function
+def tokenize(text):
+    return set(re.findall(r"[a-zA-Z]+", str(text).lower()))
+
+
+# Retrieve relevant study material
+def retrieve_material(query):
+    query_words = tokenize(query)
+    scores = []
+
+    for _, row in df.iterrows():
+
+        searchable_text = " ".join([
+            str(row["Topic"]),
+            str(row["Concept"]),
+            str(row["Explanation"]),
+            str(row["Keywords"])
+        ])
+
+        material_words = tokenize(searchable_text)
+
+        score = len(query_words & material_words) / max(
+            len(query_words), 1
+        )
+
+        scores.append(score)
+
+    if not scores:
+        return None, 0
+
+    best_index = scores.index(max(scores))
+
+    if scores[best_index] == 0:
+        return None, 0
+
+    return df.iloc[best_index], scores[best_index]
+
+
+# Study assistant function
+def study_assistant(query):
+
+    material, score = retrieve_material(query)
+
+    if material is None:
+        print("No matching material found. Try another concept.")
+        return
+
+    print("\n----- PERSONALIZED STUDY NOTES -----")
+
+    print("Topic       :", material["Topic"])
+    print("Concept     :", material["Concept"])
+    print("Explanation :", material["Explanation"])
+    print("Match score :", round(score * 100, 2), "%")
+
+    print("\n----- QUICK QUIZ -----")
+
+    print("Question   :", material["Quiz_Question"])
+    print("Difficulty :", material["Difficulty"])
+    print("Answer     :", material["Answer"])
+
+
+# Display available concepts
+print("Available concepts:", ", ".join(df["Concept"].astype(str)))
+
+# Get input from user
+query = input("\nEnter a topic or concept to study: ")
+
+# Call study assistant
+study_assistant(query)
+
+print("\nStudy assistant session completed.")
+
+print("Note: Matching is based on CSV keyword overlap, "
+      "not a live Generative AI model.")
